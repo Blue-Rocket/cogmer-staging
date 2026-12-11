@@ -1,0 +1,390 @@
+# cogmer
+
+This is the reference for the cogmer plugin once it is installed. What cogmer is,
+and how to install it, are in the repository's `README.md`. To install it on another
+machine, run `/plugin install cogmer --marketplace Blue-Rocket/cogmer-plugin`, or follow the
+start page, https://cogmer.ai/start, which covers Claude Code, Codex and Cowork.
+
+Right after installing, run `/cogmer:start` in the same Claude Code session. In Codex, run
+`/hooks`, trust cogmer's hooks, start a new session and send `$cogmer start`. Either opens the
+page where your passkey makes your identity or adds this machine, which then shows each next
+step.
+
+## What it adds to a session
+
+The plugin adds three hooks and the commands below. It changes nothing about how
+Claude Code or Codex starts, and it replaces or wraps nothing.
+
+| hook | what it does |
+|---|---|
+| `SessionStart` | unpacks the program the plugin carries when this machine has none of the plugin's version or newer, starts the daemon if it is not running, and replaces a running daemon of an older version; while this machine has no identity, it tells the model that setup is unfinished and that the start command comes next; in Claude Code it also shows one line when the program could not be unpacked, or the daemon or an upgrade needs repair |
+| `UserPromptSubmit` | captures your prompt, and injects the colleagues' turns this session has not seen; in Claude Code, when a first install has just finished, it also shows one line that says so; in Codex, it and `Stop` mark the session, so that a command in a session whose hooks have not run says so |
+| `Stop` | captures the completed response |
+
+## The first room under a new version
+
+The first time you form a room under a Claude Code version this machine has not checked, cogmer
+runs two isolated Claude turns, about 13 seconds, to check the behaviors it relies on. That happens
+once for each version, and `COGMER_PREFLIGHT=off` skips it. If the check cannot run, cogmer says so
+and tries again after an hour. A cloud session never runs it.
+
+## Commands in Codex
+
+Invoke the cogmer skill with a command name and its arguments: `$cogmer self-status`,
+`$cogmer peer-pair <string> David`, or `$cogmer room-create`. In the desktop app,
+select the cogmer skill from the skill picker. The names and arguments in the table
+below apply to both hosts; Codex uses the skill in place of the `/cogmer:` prefix.
+
+The skill runs only when invoked. It obtains this session's identity from the tool
+process environment, so running a command from a terminal cannot choose a session
+on your behalf. Review the hooks when Codex says they need trust; until trusted,
+no prompts or responses are captured and no colleague's turns reach the model, and each
+command says so in one line before its output.
+
+The first room command on a Codex version runs one isolated behavior-check turn.
+Run `cogmer doctor --host codex` to repeat it. This checks the local Codex runtime, not
+another machine's installation. Set `COGMER_CODEX_BIN` to an absolute executable
+path to check a different runtime, such as the desktop app's bundled Codex binary.
+Codex compaction checks are not available.
+
+## Command reference
+
+In Claude Code, invoke a command with `/cogmer:` before its name. In Codex, invoke
+the cogmer skill with `$cogmer` followed by the name and arguments.
+
+Claude Code puts a plugin's name in front of every command the plugin provides, so
+its commands start with `cogmer:`. In both hosts, `room-` commands act on one room,
+`peer-` commands act on this machine's relationships with other peers, which outlast
+every room, and `self-` commands act on you.
+
+A `<peer>` is the name you call a colleague, or their key. A colleague shown with the end
+of their key, such as `Sam·3f9A`, because you have not named them or gave their name to
+another colleague too, is reached by that form, with the dot typed as shown or as a full
+stop.
+
+| command | what it does |
+|---|---|
+| `room-create [--show-only] [--another]` | create a room and put this session in it; a session that already has a room is refused, and `--another` makes a second room anyway, which this session cannot enter; with `--show-only` none of it is given to your agent, and that cannot change for the room |
+| `room-join <invitation> [name] [--show-only]` | join a room you were invited to, optionally show-only; an invitation from somebody you have not paired with takes a name for them; given an invitation link, open its page, where your passkey confirms it and gives the reply to send back |
+| `room-leave` | take this session out of its room; it may rejoin the same room later |
+| `room-invite <peer>` | admit a peer you have paired with to this room; given a name you have paired with nobody under, print an invitation link for them |
+| `room-revoke <peer>` | withdraw a peer's admission to this room |
+| `room-status` | the room this session is in, and who is in it |
+| `room-log` | the room's conversation so far |
+| `room-conflicts` | events set aside because a peer's sequence counter went backwards |
+| `room-list` | the rooms on this machine, any waiting for you to accept, and invitations by link waiting for a reply |
+| `peer-list` | the peers this machine knows, and whether each is verified, by the words or by link |
+| `peer-rename <peer> <new name>` | change what you call a colleague, on all your machines; whether they are verified, and their place in rooms, are unchanged |
+| `peer-forget <peer>` | stop recognizing a colleague on all your machines; their place in rooms is unchanged |
+| `peer-pair [their pairing string] [what you call them]` | pair with a colleague by comparing two words in your browser; given the reply to your invitation link, open its page, where your passkey confirms it |
+| `start` | open the page where your passkey makes your identity or adds this machine, which then shows each next step until a colleague has joined you; in a cloud task with no identity, print the link where your passkey approves the task |
+| `self-status` | who you are, what you send colleagues, whether they can reach you, and which versions are running |
+| `self-machines` | open the page where you rename and remove your machines, or recover with your passkey |
+| `self-name [what people should call you]` | show or set the name other people see for you |
+| `self-stop` | stop the daemon on this machine; nothing is captured or shared until a new session starts one |
+| `self-restart` | stop the daemon and start it again, without a new session |
+| `self-doctor [extended]` | check the versions, the daemon and what cogmer's behavior check recorded, at once and with no turn spent; `extended` runs the whole check in the background, which drives real turns, and the command again shows what it found |
+
+## Your identity and your machines
+
+The first time you run `/cogmer:start`, pair, or create or join a room, cogmer opens a page in
+your browser to make your identity, and, if you are new to cogmer, asks for the name colleagues
+will see. Your identity is a passkey for the
+site `cogmer.ai`, the domain this plugin names in `service-domain.txt`, which your device makes and keeps, as it keeps the passkeys of other sites,
+and syncs through your Apple or Google account. The page sends you to `cogmer.ai`, where you tap
+your passkey twice: once to make it, and once to sign your first key and where this machine
+runs, on a computer you control, which your colleagues' machines require your passkey to have signed, and,
+if you came from a cloud task's page, that task as well; again
+for each machine you add, to sign where it runs; and again whenever you certify a new shared key; that page shows what you are signing before your device asks. A machine brought back from a copy under a new key with `cogmer rekey` is refused by your colleagues' machines until your passkey signs where it runs, and keeps everything it holds until then: `/cogmer:self-status` and a line on your screen at the start of each Claude Code session on it say so, and `/cogmer:self-machines` opens its page, where you sign. The model in your session is not given that line. For a hosted machine its operator emails you a link to its page, `https://<id>.cogmer.ai/#custody`, where one tap of your passkey signs. This plugin
+does not run what an earlier cogmer left on a machine, either an identity made before passkeys from
+a recovery phrase of 18 words or the data of a cogmer from before identities, such as 0.10.5: it
+leaves your identity and your rooms as they are, shares nothing, and `/cogmer:self-status` and the
+start of each session say so. Run the backup script you were sent, which moves that data into a
+`cogmer-backup-<time>` folder in your home folder, writes each room's prompts and answers there as
+a Markdown file, and removes this plugin; then install cogmer again, as a new user, with a new
+passkey identity and no rooms. A second machine is added with your passkey: on the new machine, the
+page asks for it, your passkey signs where that machine runs, and one of your machines that is on adds it. Colleagues who
+verified you once see your turns from every one of your machines, each with the machine's name.
+
+## Sessions in the cloud
+
+A session in the cloud, such as Claude Code on the web or a Cowork task, speaks as you once you
+approve it with your passkey. There, `/cogmer:start`, `/cogmer:room-create` or `/cogmer:room-join`
+prints a link; open it and approve the session with one tap, once for the session and the room its
+command creates or joins. Nothing is pasted or uploaded into the session, and no secret of yours is
+placed there.
+
+The session's daemon makes a key of its own, which your passkey certifies for three days, and
+fetches your colleagues, rooms and machines from one of your machines every few minutes, which
+renew the approval while it runs, for up to 30 days. A session none of them renews for three days
+pauses its sharing until one does or you approve it again. The room view says how old the lists the
+session holds are, and the session never makes an identity of its own.
+
+## Pairing happens in your browser, not through the model
+
+The `peer-pair` command does what a command can do, then opens a page the daemon serves.
+On that page you and your colleague compare two words, on a call. The words reach you
+without passing through the model, because the model reads room content from peers
+that may not be verified, and two words it relayed would prove nothing. On a machine
+that cannot open a browser, the comparison happens at the terminal instead.
+
+## Invitations by link
+
+An invitation link and its reply verify a colleague you have not paired with, with no call:
+each of you confirms the link the other sent, in a chat or email you share. On the page a link
+opens at `cogmer.ai`, your passkey signs the link and a challenge from one of your machines this
+browser has signed for, which the page reaches through the relay, sealed to that machine's key;
+the machine says what to ask before you tap. Your tap on that page is the only thing that
+confirms a link. `room-join` given an invitation link, and `peer-pair` given a reply link, open
+the link's page at your own domain in your browser, or print its address in a cloud task, and
+record nothing. Each machine keeps the invitations it made for 30 days,
+and a reply is confirmed on the machine that made its invitation. `peer-list` says which
+colleagues links verified, so that if a chat account of yours is ever taken over you can find
+them and compare the two words with each.
+
+## Nothing is exchanged with an unverified peer
+
+Admitting a peer to a room says that its key may enter. Verifying the peer, by
+comparing the two words or by links, says that the key is your colleague's. A key substituted in
+transit passes every check except the comparison, so a room exchanges turns only with
+peers that are both admitted and verified. A room whose only other member is
+unverified looks quiet rather than broken, and `room-status` marks that
+member as unverified.
+
+## Where the hooks look for the binary
+
+The plugin carries the program for each platform, compressed, in its `builds/` folder, and the
+session-start hook and the commands unpack the one for this machine into `~/.cogmer/bin/cogmer`
+(under `$COGMER_HOME` instead, if that is set) when the program there is older than the plugin,
+or missing. `~/.cogmer/install.log` records each unpacking, and why one failed.
+
+The hooks run a `cogmer` binary, and look for it in this order: `$COGMER_BIN`, then
+`~/.cogmer/bin/cogmer`, then the plugin's own `bin/`, then `PATH`. While `$COGMER_BIN` names a
+program, nothing is unpacked. If none is found, the prompt and response hooks exit without
+output, and the session carries on as if the plugin were not installed: you lose collaboration,
+and nothing else. The session-start hook shows you, and tells the model, why the program could
+not be unpacked, so that a session asked why a command does not work answers from the reason.
+
+## What leaves your machine
+
+- Your conversation goes to the colleagues in a room. Each turn reaches their machines and
+  their agent sessions, and so their model provider under their account. Their turns reach your
+  provider, under yours.
+- An image you paste into a prompt goes to the colleagues in the room, with whatever it shows. An image
+  over 5 MB is not sent, and a colleague's view says so. Each colleague's machine keeps a copy as a file in
+  `~/.cogmer`, and cogmer gives their model the turn's text and not the image.
+  A picture attached in a Cowork task is sent with its turn.
+- A machine whose operator's configuration file, `/etc/cogmer/config.json`, sets a `retention`
+  keeps only that many bytes of each room's newest turns, counting the images they name. It tells the colleagues' machines it
+  syncs with how much it keeps, and, for each machine whose turns it deleted, the last turn it
+  deleted. With no file, as on a
+  computer of your own, your machine keeps every turn and says nothing of it.
+- Everything your machine sends carries the certificates that tie it to you: your identifier, the
+  version of your machines' shared key, and this machine's name and number. Your own machines
+  also send each other the shared key, your list of colleagues with their labels and whether you
+  verified them, and your list of rooms.
+- An invitation your machine sends to an enclave carries the enclave's founding: who created it,
+  the random value its identifier was made from and the operators it allows, which the invited
+  colleague's machine checks against the room's identifier so that it can tell them, before they
+  join, that the room is an enclave. A passkey user's machine also sends the certificate cogmer's
+  root signed for their domain, which carries the operator's statement of where it departs from
+  cogmer's commitments, so that colleagues of other domains are shown it.
+- A cloud session you approve holds its own key. It fetches from your machines your list of
+  colleagues with their labels, addresses and whether you verified them, your list of rooms, and
+  your machines' names and addresses, but never the shared key. Anything that runs in that session,
+  including the model's shell, can read its key and these lists.
+- A passkey identity's cloud session prints a link to a page that `cogmer.ai` serves beside the
+  signing page, at `sign.cogmer.ai/sign/cloud.html`. On it you approve the session for the room with your
+  passkey, and until you do, neither your colleagues' machines nor your own take part with the
+  session there. `cogmer.ai` sees your network address and that you opened the page, and serves its
+  script, which chooses what your passkey signs. It does not receive your session's key or the token,
+  which are the part of the link after the `#`. The page reaches your session through
+  `cogmer.ai`'s relay, which sees your browser's network address as it sees a daemon's, and reads the
+  room while the session's daemon is awake. The link alone shows nothing: the page reads the room only
+  once your passkey signs you in on that browser, once in each browser. The browser then keeps a key
+  in its storage for `sign.cogmer.ai`, which no script can copy out, and your session keeps the key's
+  public half, so later visits from that browser sign in with no tap.
+- A colleague who works in a cloud session holds there their list of colleagues, you among them,
+  with the label they gave you and the addresses their machines reach yours at. Anything that runs
+  in that session, including its model's shell, can read the list.
+- A cloud task prints the same link when a command needs your identity, and you
+  approve the task there with your passkey, once for the task and the room its command creates or
+  joins. The page sends the task your passkey's credential identifier, and the user and machines
+  this browser remembers from signing on `cogmer.ai`, and the task asks `id.cogmer.ai`'s copy of
+  signed keys which user that credential is and which machines are yours, so `cogmer.ai` sees the
+  task's network address and the credential. The browser keeps, in its storage for `cogmer.ai`, your identifier, the credential and
+  the keys of the machines your passkey signed for, all of them public. Your machines renew the
+  task's approval while it fetches your lists from them, for up to 30 days, and a task none of them
+  renews for three days pauses its sharing until one does or you approve it again. The browser also
+  keeps there the task's request while you make your identity elsewhere, and your passkey's answer
+  to it until you return, so that the tap that makes your identity approves the task too. When you
+  choose a hosted machine there, the page sends `account.cogmer.ai` its own address with nothing of
+  the task's in it, and your new machine's page sends you back to it.
+- When a task's command joins a room by its name and this browser remembers your machines, the task's
+  page asks those machines, through `cogmer.ai`'s relay and sealed to each machine's key, whether you
+  have a room of that name, naming your passkey's credential and the name, and shows you the room
+  before you tap. A machine answers only for your credential, with that one room's identifier. The
+  credential is not secret: whoever knows it and one of your machines' keys, such as `cogmer.ai`, can
+  ask whether you have a room of a name they guess, and learn its identifier, which admits nobody.
+  Each machine answers at most 5 such questions a minute and 20 an hour, and answers one past that as
+  it answers a name you have no room of.
+- Your passkey signs only on the page at `cogmer.ai`, which cogmer serves. A plugin that an
+  organization gives its users names that organization's domain, which serves its own page, copy
+  and relay in place of cogmer's for each item below, and its users share rooms with cogmer's. Whoever serves it sees
+  your network address each time you sign, and supplies the script that chooses what your passkey
+  signs. If cogmer ever loses the name `cogmer.ai`, no passkey made for it can sign again, so you
+  could no longer certify a new shared key, though everything signed before still verifies. The
+  gain is that nobody, cogmer included, can copy your identity's key.
+- Each of your machines sends `id.cogmer.ai` the chain of your shared-key certificates, your
+  passkey's credential and the certificates that name your hosted machines whenever a key is
+  certified, and its own certificate and custody record when it is made and whenever either changes,
+  so that a new machine can recover your identity with your passkey after you lose every machine, so
+  that the passkey page can send you back to a hosted machine's page your passkey was not made on,
+  which it checks against that copy, and so that a cloud task you approve from any browser, a phone's
+  included, reaches your machines. These are public records your passkey or your shared key signed:
+  cogmer learns them, which includes each of your machines' keys and names and where you said each
+  runs, and when you certify a key, as its relay sees each machine's key when the machine connects.
+  It can withhold them or serve an old copy, which would stop a recovery or leave a task without your
+  machines, but cannot forge them.
+- When your daemon makes your identity, it fetches cogmer's certificate of your domain from
+  `https://id.cogmer.ai/operator.json`, or from `id.` and your organization's domain under a plugin
+  that names it, and makes no identity under a domain cogmer has not certified. It fetches the certificate
+  again once a day, with the list of revoked operators from the same place, and sends it to your
+  colleagues so that they see your operator's statement of where it departs from cogmer's
+  commitments, so whoever serves it sees your network address daily.
+- When your daemon makes your identity, it asks cogmer's stamp service, through
+  `https://id.cogmer.ai/.cogmer/stamp` or the same path at `id.` and your organization's domain, to stamp it,
+  sending your domain and a hash of your identity's identifier and nothing else. Colleagues
+  accept your identity only with that stamp. cogmer learns how many identities each domain makes
+  and when, and keeps your domain and the hash it stamped so that it can stamp your identity again;
+  the stamp is never checked against a date, so it counts for as long as your identity
+  does, unless cogmer withdraws the key that stamped it, as after that key leaks. Your daemon then
+  asks for a new stamp in the same way, by itself, when it starts and after each daily fetch of the
+  list below, and is stamped again even if cogmer no longer certifies your domain's operator, as long as your
+  domain still passes the request on.
+- Your daemon fetches the list of hosting operators and stamp keys that cogmer has revoked from
+  `id.cogmer.ai` when it starts and once a day after, so that a machine hosted by an operator cogmer
+  has shut out stops reaching you within a day, and with it whether `cogmer.ai` offers hosted
+  machines, so that your machines page offers one only when it does. cogmer sees your network address at each fetch and learns nothing
+  else; it can hold back a newer list but cannot forge one or make your daemon take an older one.
+- When you press "Get a hosted machine" on your machines page, `account.cogmer.ai` makes the machine
+  and sends you to the passkey page, where one tap signs that the new machine runs on a computer
+  `cogmer.ai` hosts. The passkey page sends that signature, your identifier, your passkey's
+  credential and the keys of the machines your browser remembers back to `account.cogmer.ai`, which
+  keeps your identifier and credential with your email address and passes the rest to your new
+  machine's page, which has one of your machines that is on add the new one. While `cogmer.ai` has
+  paused new hosted machines, the button reads "Join the waitlist for a hosted machine", and the
+  invitation emailed when your turn comes opens the same steps. Until you tap the link
+  emailed to that address, your hosted machine holds no images, and 14 days after it was made it
+  stops sharing until you do.
+- In a cloud session, your daemon fetches the newest release's version from `id.` and your domain,
+  such as `https://id.cogmer.ai/release.json`, when it starts and every six hours after, so that
+  `/cogmer:self-status` and the session's page can tell you when your Claude account's copy of the
+  plugin is older. Your domain sees the sandbox's network address at each fetch and learns nothing
+  else.
+- cogmer's root key, which signs that list and the certificate of each hosting operator, is a key
+  in cogmer's AWS account, with a security key cogmer keeps offline as its backup. cogmer's
+  maintainer is that account's only administrator, the key signs only for a role that needs the
+  maintainer's second factor, and no server cogmer runs can sign with it. AWS, anyone who becomes
+  an administrator of that account, or anyone who holds the security key and its PIN could sign a
+  list or certify an operator, and your daemon would then show a machine as hosted by that
+  operator. The gain is yours: cogmer can sign the revocation of an operator within minutes, from
+  any computer, with a second factor, where a key kept in a safe could sign it only when someone
+  could reach the safe, so your daemon, which fetches the list of revoked operators once a day,
+  stops trusting a revoked operator sooner. cogmer can also still revoke an operator, and certify
+  operators, after losing either key, since an AWS account fails by lockout or suspension and a
+  security key by loss.
+- Before your daemon sends a turn, an invitation or a verification step to a machine that an
+  operator hosts, it sends an empty request naming that machine to the operator's wake host,
+  `wake.cogmer.ai` for cogmer, so that a hosted machine stopped while nobody needs it starts. The
+  operator sees your network address, when you did so, and which hosted machine you reached, and
+  nothing of what you send it. For a machine an operator of another service hosts, your daemon sends
+  the request to cogmer's relay, which passes it to that service's relay and on to its wake host, so
+  that operator is told which service's relay passed it on, in place of your address, and cogmer's relay sees which machine you
+  woke. Your daemon's polls never send a wake request.
+- If you have a hosted machine, its page at your address under `cogmer.ai` reaches the machine, the
+  relay, the wake host and the account service through that address alone, which the server in
+  front of hosted machines passes on. It reaches the machine through that server or through cogmer's relay, encrypted to the machine's key, and
+  each browser you sign in on with your passkey keeps a key of its own, which your machine accepts
+  until it goes unused for 30 days. The server and the relay see when the page connects and how
+  many bytes pass. `wake.cogmer.ai` receives a request naming your page's address, from your
+  browser's network address, before each request you make on the page. When your page has made
+  your identity on a new hosted machine, it sends `account.cogmer.ai` the code from your sign-up,
+  your machine's public keys and your passkey's identifier, from your browser's network address,
+  so that cogmer certifies the machine as one it hosts for you. When you finish setting up a
+  machine from its page, the page sends the same keys and identifier to `account.cogmer.ai` with
+  your passkey's signature over a challenge from it.
+- cogmer's relay, at `relay.cogmer.ai`, connects this machine to every other machine it reaches,
+  wherever each one is, and carries what passes between them. The one exception is a hosted machine
+  under your service's domain, which your daemon dials at its public name first and through the
+  relay only when that does not connect within a second. The conversation is encrypted between the two
+  machines, and between a machine and a page that reads a room, so the relay cannot read it. The
+  page on this computer reads a room only another of your machines holds through the relay, by way
+  of the daemon, which passes on what is encrypted and cannot read it. The daemon holds a connection to the relay for as long as it runs, so the relay sees this machine's
+  key and network address whenever the daemon is up. For each connection made through it, the
+  relay sees the network address it comes from, the key it reaches, whether it is a page or a
+  machine, when and for how long, and how many bytes pass each way. It does not see who is
+  connecting, or any room, name or turn. A colleague whose identity belongs to another service is
+  reached through cogmer's relay, which passes the connection on to that service's relay only when
+  cogmer's root certifies that service now. cogmer's relay then also sees which service it passes the
+  connection to, and that service's relay sees the connection come from cogmer's relay, not from your
+  network address. A service cogmer's root no longer certifies, and any service while cogmer's relay
+  holds no current certificate of its own from cogmer, is reached at its own relay, which then sees
+  your network address as cogmer's relay does. cogmer's relay keeps no log of connections, which you
+  cannot check from this plugin, since the relay runs on cogmer's server.
+
+## Updating
+
+Manage plugin updates through the host where you installed cogmer. The marketplace
+commands and desktop controls below apply to Claude Code. Codex users manage cogmer
+through Codex’s plugin controls.
+
+Releases are published only to the marketplace `Blue-Rocket/cogmer-plugin`. If you added
+cogmer's source repository, `Blue-Rocket/cogmer`, as a marketplace, remove that marketplace and
+add `Blue-Rocket/cogmer-plugin` in its place, in each host and on claude.ai: a copy installed from
+the source repository carries no program and receives no release.
+
+Claude Code learns that a new version exists only when it refreshes its copy of the
+`blue-rocket` marketplace, and for a marketplace from outside Anthropic it does that
+on its own only once auto-update is on. Until then, the plugin's update button stays
+grayed out.
+
+In the Claude Code desktop app, open Manage plugins, choose Manage marketplaces from the menu on
+the Add button at the top right, and choose Check for updates from the `blue-rocket`
+marketplace's menu. Then update cogmer from Manage plugins. In a terminal, the same
+two steps are `claude plugin marketplace update blue-rocket` and
+`claude plugin update cogmer@blue-rocket`. Asking Claude in a session to update the
+cogmer plugin also works, because it can run those two commands, provided `claude`
+is installed as a command on the machine.
+
+To have new versions arrive by themselves, turn on auto-update for the marketplace.
+The Claude Code desktop app has no switch for it. In a terminal, run `claude`, then `/plugin`,
+open the Marketplaces tab, select `blue-rocket` and turn on auto-update. This is done
+once on each machine.
+
+Every Cowork task, on your computer or in the cloud, uses the copy of cogmer on your Claude account, which
+does not always follow a release by itself. `/cogmer:self-status` in a cloud task, and the task's
+page, say when that copy is older than the newest release. On claude.ai under Settings,
+Customize, Plugins, open Manage marketplaces and choose Check for updates on cogmer's
+marketplace. Cogmer's page there then shows the version a cloud task will run.
+
+A cloud task's sandbox reaches only the domains your account or organization allows, and cogmer needs
+`*.cogmer.ai` among them, one entry for every name cogmer's daemon reaches there, colleagues on
+other services cogmer certifies included, whom it reaches through cogmer's relay. When the sandbox
+refuses one of those names, `/cogmer:self-status` in the task, and the task's page with a button that
+copies it, give a message to send an owner of your organization, naming the entry and where it goes.
+On a Pro or Max plan you add the entry yourself, to your account's allowed domains in Cowork's network
+settings.
+
+cogmer has no Cowork bridge. If you set one up with `/cogmer:self-cowork`, remove the `cogmer` entry
+under `mcpServers` in Claude Desktop's configuration file and the cogmer plugin you uploaded in Cowork,
+since a Cowork task now uses the copy on your Claude account and the uploaded plugin's hooks call a
+bridge that cogmer does not have.
+
+The next session after an update unpacks the new program and replaces the daemon that is
+running, so there is nothing to stop or restart.
+
+If cogmer is installed in two places on one machine, such as with the terminal commands above and from the
+desktop app's Plugins page, the newer plugin's program stays whichever one starts a session, and
+`/cogmer:self-status` says when a plugin is older than the program. Keep one copy, and remove the older one
+if the status says so.
