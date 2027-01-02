@@ -1,0 +1,236 @@
+#!/bin/sh
+# Installs the cogmer plugin in Claude Code and in Codex, whichever are on PATH, or in the Codex
+# that the ChatGPT or Codex app carries when neither is, and starts cogmer with one Claude Code
+# session (D-425, the install script installs cogmer only through a host's own commands).
+# On Windows, run it in the Git Bash that Git for Windows provides (D-277).
+#
+# It runs the commands the README gives, and, when neither host is on PATH, either the Codex an
+# app carries, with the plugin downloaded into a folder because that Codex may have no git to fetch
+# a marketplace with (D-456, a user of the ChatGPT or Codex app alone installs cogmer from a
+# terminal with the app's Codex), or the operating system's opener for the part of the start page
+# that fits this computer. The program cogmer runs comes inside the plugin, and the plugin's first
+# hook checks it against the hashes the plugin carries (D-392), so this script fetches and checks
+# no program of its own. It changes
+# no shell profile, registers no service, changes no host setting, and never trusts Codex's hooks
+# for you: Codex leaves that to you, in its /hooks command or the app's Settings, then Hooks.
+#
+# Every host command reads /dev/null, since `curl ... | sh` gives sh the script itself as its
+# input, and a command that read it would swallow the rest of the script.
+set -u
+
+# --install-only installs and does nothing more: no session is started and no page opened, for a user
+# whose invitation's page gives them the join command to paste into the session they want in the room,
+# which opens the page that makes their identity itself (D-466, a join sent before being let in).
+install_only=
+usage="usage: install.sh [--install-only]"
+for arg in "$@"; do
+  case "$arg" in
+    --install-only) install_only=1 ;;
+    *) printf '%s\n' "$usage" >&2; exit 2 ;;
+  esac
+done
+
+# scripts/publish.sh sets marketplace to the repository it publishes this script to, and start_page
+# to the start page of the domain the plugin there names, so the script installs the plugin
+# published beside it (D-427, the install script is published at the root of the distribution
+# repository with each release).
+marketplace=Blue-Rocket/cogmer-staging
+plugin=cogmer@blue-rocket
+start_page=https://cogmer.dev/start
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+has() { command -v "$1" > /dev/null 2>&1; }
+
+# open_page opens the address in the default browser with the operating system's own opener:
+# open on macOS, cmd.exe's start in Git for Windows' bash, and xdg-open elsewhere, when it is
+# there. It says nothing when it fails, since the address is printed either way. Linux can have
+# an unrelated command named open, so the system is asked before open is run.
+open_page() {
+  case "$(uname -s 2> /dev/null)" in
+    Darwin) opener="open" ;;
+    MINGW* | MSYS* | CYGWIN*) opener="cmd.exe" ;;
+    *) opener="xdg-open" ;;
+  esac
+  has "$opener" || return 0
+  if [ "$opener" = cmd.exe ]; then
+    cmd.exe /c start "" "$1" < /dev/null > /dev/null 2>&1
+  else
+    "$opener" "$1" < /dev/null > /dev/null 2>&1
+  fi
+}
+
+# has_app says whether a macOS app of that name is in either folder macOS installs apps to.
+has_app() {
+  [ -d "/Applications/$1.app" ] || [ -d "${HOME:-/nonexistent}/Applications/$1.app" ]
+}
+
+# app_codex prints the Codex program that the ChatGPT or Codex app carries, found by looking
+# through the app each time the script runs, since the app keeps it at a path that nothing
+# documents and an update may move. A program counts only when it runs and answers --version.
+# Claude's desktop app's own Claude Code is never run (D-425).
+app_codex() {
+  for app in /Applications/ChatGPT.app /Applications/Codex.app \
+    "${HOME:-/nonexistent}/Applications/ChatGPT.app" "${HOME:-/nonexistent}/Applications/Codex.app"; do
+    [ -d "$app" ] || continue
+    for c in "$app"/Contents/*/codex "$app"/Contents/*/*/codex "$app"/Contents/*/*/*/codex; do
+      [ -f "$c" ] && [ -x "$c" ] || continue
+      "$c" --version < /dev/null > /dev/null 2>&1 || continue
+      printf '%s\n' "$c"
+      return 0
+    done
+  done
+  return 1
+}
+
+# folder_install downloads the plugin's distribution repository into ~/.cogmer-plugin and installs
+# cogmer from that folder with the Codex it is given, for the Codex an app carries, which needs git
+# to fetch a marketplace from GitHub and may find none. The download goes into a folder beside the
+# old one, which replaces the old one only once it is whole, so a failed download leaves the
+# installed copy as it was. Codex keeps its own copy of what it installs from the folder. The
+# plugin folder is given a file naming this route, which Codex copies with it, so that cogmer's
+# update notices name the way to update this copy: running this script again.
+folder_install() {
+  d="${HOME:?}/.cogmer-plugin"
+  echo "Downloading cogmer into $d."
+  rm -rf "$d.new" "$d.new.tar.gz" &&
+    curl -fsSL -o "$d.new.tar.gz" "https://codeload.github.com/$marketplace/tar.gz/refs/heads/main" < /dev/null &&
+    mkdir -p "$d.new" &&
+    tar xzf "$d.new.tar.gz" -C "$d.new" --strip-components=1 < /dev/null &&
+    printf 'codex-app\n' > "$d.new/plugin/install-route" ||
+    { rm -rf "$d.new" "$d.new.tar.gz"; fail "cogmer could not be downloaded from GitHub. curl or tar said why above."; }
+  rm -f "$d.new.tar.gz"
+  rm -rf "$d" && mv "$d.new" "$d" || fail "cogmer could not be put in $d."
+  echo "Installing cogmer in Codex."
+  "$1" plugin marketplace add "$d" < /dev/null ||
+    fail "Codex could not add the marketplace in $d. It said why above."
+  "$1" plugin add "$plugin" < /dev/null ||
+    fail "Codex could not install $plugin. It said why above."
+}
+
+# cogmer on a computer of your own runs in Claude Code or Codex, so one of them comes first. With
+# neither command, a computer with the ChatGPT or Codex app has cogmer installed in the Codex that
+# app carries (D-456, a user of the ChatGPT or Codex app alone installs cogmer from a terminal with
+# the app's Codex). Otherwise a computer with Claude's desktop app is sent to the start page's button,
+# which installs cogmer from a session in the app's Code tab (D-454, Claude's desktop app installs
+# cogmer from a prompt that a start page's button fills in a new Code tab session); a computer with
+# the ChatGPT or Codex app whose Codex cannot be found is sent to the start page's steps for Codex;
+# and any other computer to the page that explains the choices: a machine cogmer hosts for you, or
+# one of the two on this computer.
+codex_bin=
+if has codex; then
+  codex_bin=codex
+elif ! has claude && codex_bin=$(app_codex); then
+  printf '%s\n' "Neither Claude Code (claude) nor Codex (codex) is on your PATH, so cogmer goes into the
+Codex that the ChatGPT or Codex app carries, at $codex_bin."
+  if has_app Claude; then
+    printf '%s\n' "Claude's desktop app is on this computer too. The button at $start_page#claude-desktop
+installs cogmer in it."
+  fi
+  echo
+  folder_install "$codex_bin"
+fi
+if ! has claude && [ -z "$codex_bin" ]; then
+  if has_app Claude; then
+    page="$start_page#claude-desktop"
+    printf '%s\n' "Neither Claude Code (claude) nor Codex (codex) is on your PATH, but Claude's desktop
+app is on this computer, and cogmer runs in it without either. The button at $page
+opens a session in the app's Code tab that installs cogmer, with no terminal command." >&2
+  elif has_app ChatGPT || has_app Codex; then
+    page="$start_page#codex"
+    printf '%s\n' "Neither Claude Code (claude) nor Codex (codex) is on your PATH, and the Codex that the
+ChatGPT or Codex app carries could not be found. $page says how to add cogmer to Codex." >&2
+  else
+    page="$start_page"
+    printf '%s\n' "Neither Claude Code (claude) nor Codex (codex) is on your PATH, so cogmer has nowhere
+to go on this computer. $page explains your choices: install one of them and run this
+again, or have cogmer host a machine for you." >&2
+  fi
+  open_page "$page" || true
+  exit 1
+fi
+
+# Adding a marketplace that is there, or a plugin that is installed, succeeds in both hosts,
+# so running this again changes nothing.
+if has claude; then
+  echo "Installing cogmer in Claude Code."
+  claude plugin marketplace add "$marketplace" < /dev/null ||
+    fail "Claude Code could not add the marketplace $marketplace. It said why above."
+  claude plugin install "$plugin" < /dev/null ||
+    fail "Claude Code could not install $plugin. It said why above."
+fi
+if has codex; then
+  echo "Installing cogmer in Codex."
+  codex plugin marketplace add "$marketplace" < /dev/null ||
+    fail "Codex could not add the marketplace $marketplace. It said why above."
+  codex plugin add "$plugin" < /dev/null ||
+    fail "Codex could not install $plugin. It said why above."
+fi
+# The session's start unpacks cogmer's program and starts its daemon, and /cogmer:start opens
+# the page where your passkey makes your identity, which then names /cogmer:room-create, the first
+# command the start page gives a new user. The session runs in your home folder, so that no
+# project's own settings or hooks run with it, and it ends at once, so it is not the session to make
+# a room for: a room command run here would make its room for a session nobody can type in. The
+# start command opens the same page with no room waiting. `claude -p` shows no hook's line, so
+# COGMER_KEEP_INSTALL_NOTICE leaves the line that says the install finished for your next
+# Claude Code session.
+# The line names only the hosts this script installed cogmer in, so that a Codex user is not sent to
+# Claude Code.
+if [ -n "$install_only" ]; then
+  echo
+  if has claude && [ -n "$codex_bin" ]; then
+    echo "cogmer is installed. Start a new Claude Code session in the folder you work in, or a new Codex"
+    echo "session, and paste the join command from your invitation's page there."
+  elif has claude; then
+    echo "cogmer is installed. Start a new Claude Code session in the folder you work in, and paste the"
+    echo "join command from your invitation's page there."
+  else
+    echo "cogmer is installed. Start a new Codex session in the folder you work in, and paste the join"
+    echo "command from your invitation's page there."
+  fi
+  echo "A session started before this install has no cogmer commands."
+elif has claude; then
+  echo
+  echo "Starting cogmer with one Claude Code session."
+  if (cd "$HOME" && COGMER_KEEP_INSTALL_NOTICE=1 claude -p /cogmer:start < /dev/null); then
+    echo
+    echo "Once your passkey has made your identity on the page that opened, start claude in the"
+    echo "folder you work in and send /cogmer:room-create there. If a colleague invited you, make no"
+    echo "room: paste the join command from their invitation's page into the session you want instead."
+  else
+    echo
+    echo "That session did not finish. If Claude Code asked you to log in, start claude in the"
+    echo "folder you work in, log in, and send /cogmer:room-create in that session. It opens the"
+    echo "page where your passkey makes your identity, and makes the room once it exists."
+  fi
+fi
+if [ "$codex_bin" = codex ]; then
+  echo
+  echo "Codex runs cogmer's hooks only once you trust them, and this script does not trust them"
+  echo "for you. Start codex, run /hooks, review cogmer's hooks and trust them. Then, in a new"
+  if [ -n "$install_only" ]; then
+    echo "session in the folder you work in, paste the join command from your invitation's page."
+  else
+    echo "session in the folder you work in, run \$cogmer room-create."
+  fi
+  echo "Codex asks you to trust them again after each update of cogmer, with /hooks. The first"
+  echo "cogmer command in Codex asks whether to allow cogmer's tool, and \"Always allow\" keeps"
+  echo "the answer for every later command."
+elif [ -n "$codex_bin" ]; then
+  echo
+  echo "Codex runs cogmer's hooks only once you trust them, and this script does not trust them"
+  echo "for you. In the app, open Settings, then Hooks, review cogmer's hooks and trust them. Then"
+  if [ -n "$install_only" ]; then
+    echo "switch the app to Codex, start a new chat on this computer, and paste the join command from"
+    echo "your invitation's page there."
+  else
+    echo "switch the app to Codex, start a new chat on this computer, and run \$cogmer room-create there."
+  fi
+  echo "A ChatGPT chat cannot run cogmer, since it runs in OpenAI's cloud."
+  echo "Codex asks you to trust them again after each update of cogmer, in the same place. The"
+  echo "first cogmer command in Codex asks whether to allow cogmer's tool, and \"Always allow\""
+  echo "keeps the answer for every later command."
+fi
